@@ -1,0 +1,16 @@
+account_name: nonprod-fintech-payments
+account_email: aws-nonprod-fintech-payments@your-org.com
+ou: Workloads/NonProduction
+environment: nonprod
+business_unit: fintech
+application: payments
+cost_centre: CC-2401
+owner_email: team-fintech@your-org.com
+owner_slack: '#fintech-team'
+budget_monthly_usd: 500
+vpc_cidr_required: true
+vpc_ipam_pool: nonprod-pool
+tags:
+  Project: payments-modernisation
+  DataClassification: internal
+  DR: tier-3

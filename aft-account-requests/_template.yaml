@@ -1,0 +1,51 @@
+# AFT Account Request — template
+#
+# Copy this file, rename to <account-name>.yaml, fill in every field.
+# Open a PR. After review + merge, the AFT pipeline vends the account.
+# Validation: .github/workflows/validate-account-request.yml will reject
+# requests with missing fields or non-conforming names.
+
+# Required: kebab-case, [env]-[bu]-[app], <= 50 chars
+account_name: prod-fintech-payments
+
+# Required: unique globally. Dedicated mailbox — no personal email, no alias for prod.
+account_email: aws-prod-fintech-payments@your-org.com
+
+# Required: OU path matching the structure from terraform/02-organisation-structure
+# Accepted: Workloads/Production, Workloads/NonProduction, Infrastructure, Sandbox
+ou: Workloads/Production
+
+# Required: must be one of [prod, nonprod, sandbox]
+environment: prod
+
+# Required: must be in the approved BU list
+# Approved list (extend in scripts/validate_account_request.py): fintech, hr, marketing, data, platform
+business_unit: fintech
+
+# Required: free-form, but consistent within a BU
+application: payments
+
+# Required: finance cost-centre code (format CC-NNNN)
+cost_centre: CC-2401
+
+# Required: distribution list, not an individual
+owner_email: team-fintech@your-org.com
+
+# Required: Slack channel for budget alerts and pipeline notifications
+owner_slack: '#fintech-team'
+
+# Required: monthly USD budget. Alerts fire at 80% and 100%.
+budget_monthly_usd: 2000
+
+# Required: true = AFT customisations create a VPC for this account and attach it to TGW
+vpc_cidr_required: true
+
+# Required when vpc_cidr_required=true. Pool name from IPAM: prod-pool, nonprod-pool, infra-pool, sandbox-pool
+vpc_ipam_pool: prod-pool
+
+# Required: tags applied to every resource in the account via default_tags
+tags:
+  Project: payments-modernisation
+  DataClassification: confidential
+  DR: tier-1
+  ComplianceScope: PCI-DSS

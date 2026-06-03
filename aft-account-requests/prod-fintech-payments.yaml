@@ -1,0 +1,17 @@
+account_name: prod-fintech-payments
+account_email: aws-prod-fintech-payments@your-org.com
+ou: Workloads/Production
+environment: prod
+business_unit: fintech
+application: payments
+cost_centre: CC-2401
+owner_email: team-fintech@your-org.com
+owner_slack: '#fintech-team'
+budget_monthly_usd: 2000
+vpc_cidr_required: true
+vpc_ipam_pool: prod-pool
+tags:
+  Project: payments-modernisation
+  DataClassification: confidential
+  DR: tier-1
+  ComplianceScope: PCI-DSS

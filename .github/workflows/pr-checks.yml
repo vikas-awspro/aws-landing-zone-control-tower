@@ -1,0 +1,102 @@
+###############################################################################
+# pr-checks.yml — universal PR validation
+#
+# Runs on every PR regardless of which directory changed:
+#   - terraform fmt -check (all Terraform stages + AFT customisations)
+#   - terraform validate (per-stage)
+#   - SCP JSON syntactic + semantic check
+#   - YAML lint on .github/workflows + aft-account-requests
+#   - shellcheck on any *.sh
+#   - markdown-link-check on changed *.md
+#   - Python lint (ruff) on scripts/
+###############################################################################
+name: PR Checks
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  TF_VERSION: '~> 1.6'
+
+jobs:
+  fmt:
+    name: terraform fmt -check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: '${{ env.TF_VERSION }}' }
+      - run: terraform fmt -check -recursive -diff terraform/ aft-account-customizations/ aft-global-customizations/
+
+  tflint:
+    name: TFLint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: terraform-linters/setup-tflint@v4
+        with: { tflint_version: latest }
+      - run: tflint --init
+        env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+      - run: tflint --recursive --format compact --color
+
+  tfsec:
+    name: tfsec
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aquasecurity/tfsec-pr-commenter-action@v1.3.1
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          tfsec_args: --soft-fail
+
+  scp-validation:
+    name: SCP JSON validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: python3 scripts/validate_scps.py
+
+  yamllint:
+    name: yamllint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet yamllint
+      - run: |
+          yamllint \
+            -d "{extends: relaxed, rules: {line-length: {max: 200}}}" \
+            .github/workflows/ aft-account-requests/
+
+  shellcheck:
+    name: ShellCheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ludeeus/action-shellcheck@2.0.0
+        with: { severity: warning }
+
+  python-lint:
+    name: ruff (scripts/)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/ruff-action@v3
+        with: { src: scripts/ }
+
+  markdown-link-check:
+    name: markdown link check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: gaurav-nelson/github-action-markdown-link-check@v1
+        with:
+          use-quiet-mode: 'yes'
+          check-modified-files-only: 'yes'
+          base-branch: main

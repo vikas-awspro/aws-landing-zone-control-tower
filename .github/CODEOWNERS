@@ -1,0 +1,29 @@
+# Code owners for the Landing Zone repository.
+# Every change of a path below requires approval from the listed reviewer(s).
+# The most-specific match wins.
+
+# Default — Cloud Architect reviews anything not matched below.
+*                                    @vikas-awspro
+
+# SCPs are security-critical. Require Security Lead AND Cloud Architect.
+/scps/                               @vikas-awspro
+/terraform/03-scp-attachments/       @vikas-awspro
+
+# Account vending — Cloud Architect.
+/aft-account-requests/               @vikas-awspro
+/terraform/04-aft-bootstrap/         @vikas-awspro
+
+# Networking — Network Lead AND Cloud Architect.
+/terraform/05-network-baseline/      @vikas-awspro
+/terraform/06-shared-services/       @vikas-awspro
+
+# CI/CD plumbing — anyone with merge can change but main reviewer is the
+# repo maintainer.
+/.github/                            @vikas-awspro
+/scripts/                            @vikas-awspro
+
+# Docs and CHANGELOG can be touched by anyone with merge rights.
+/docs/                               @vikas-awspro
+/README.md                           @vikas-awspro
+/DEPLOYMENT.md                       @vikas-awspro
+/CHANGELOG.md                        @vikas-awspro

@@ -1,0 +1,81 @@
+###############################################################################
+# drift-detection.yml — daily 02:00 UTC (07:30 IST)
+#
+# Compares deployed AWS state vs Git state for:
+#   - SCP content + attachments (drift_detection.py)
+#   - Control Tower landing zone status (must be ACTIVE)
+#   - AFT pipeline state (must be IDLE or SUCCEEDED, not FAILED)
+#
+# If anything drifts: Slack alert + opens a GitHub issue with the diff.
+###############################################################################
+name: Drift Detection
+on:
+  schedule:
+    - cron: '0 2 * * *' # daily at 02:00 UTC
+  workflow_dispatch: # manual trigger for ad-hoc checks
+
+permissions:
+  id-token: write
+  contents: read
+  issues: write
+
+jobs:
+  drift-check:
+    name: Detect Landing Zone drift
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_OIDC_ROLE_ARN }}
+          aws-region: ap-south-1
+
+      - name: SCP drift check
+        id: scp_drift
+        run: |
+          python3 scripts/drift_detection.py --output /tmp/drift.txt
+          echo "drift_count=$(grep -c '^DRIFT' /tmp/drift.txt || echo 0)" >> "$GITHUB_OUTPUT"
+
+      - name: Control Tower landing-zone status
+        run: |
+          STATUS=$(aws controltower list-landing-zones --query 'landingZones[0].status' --output text 2>/dev/null || echo "UNKNOWN")
+          echo "Control Tower status: $STATUS"
+          [[ "$STATUS" == "ACTIVE" ]] || exit 1
+
+      - name: AFT pipeline status
+        run: |
+          # AFT exposes a Step Function for each customisation pipeline
+          for sm in $(aws stepfunctions list-state-machines --query 'stateMachines[?contains(name, `aft-`)].stateMachineArn' --output text); do
+            LATEST=$(aws stepfunctions list-executions --state-machine-arn "$sm" --max-items 1 --query 'executions[0].status' --output text)
+            echo "$sm last execution: $LATEST"
+            [[ "$LATEST" == "FAILED" ]] && echo "::warning::AFT pipeline failure in $sm"
+          done
+
+      - name: Open issue on drift
+        if: steps.scp_drift.outputs.drift_count != '0'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const drift = fs.readFileSync('/tmp/drift.txt', 'utf8');
+            const today = new Date().toISOString().slice(0, 10);
+            github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `[Drift] Landing Zone drift detected ${today}`,
+              labels: ['drift', 'landing-zone'],
+              body: '## Landing Zone drift detected\n\n```diff\n' + drift.slice(0, 6000) + '\n```\n\nRun: ' + context.serverUrl + '/' + context.repo.owner + '/' + context.repo.repo + '/actions/runs/' + context.runId,
+            });
+
+      - name: Slack notification on drift
+        if: steps.scp_drift.outputs.drift_count != '0'
+        uses: slackapi/slack-github-action@v1
+        with:
+          payload: |
+            {
+              "text": "⚠️ Landing Zone DRIFT DETECTED (${{ steps.scp_drift.outputs.drift_count }} item(s)). Issue created. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}

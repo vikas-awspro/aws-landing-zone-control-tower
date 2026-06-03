@@ -1,0 +1,40 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyControlTowerStackTampering",
+      "Effect": "Deny",
+      "Action": [
+        "cloudformation:DeleteStack",
+        "cloudformation:UpdateStack",
+        "cloudformation:UpdateTerminationProtection"
+      ],
+      "Resource": [
+        "arn:aws:cloudformation:*:*:stack/AWSControlTowerBP-*",
+        "arn:aws:cloudformation:*:*:stack/StackSet-AWSControlTower*",
+        "arn:aws:cloudformation:*:*:stack/AWSControlTowerExecutionRole*"
+      ],
+      "Condition": {
+        "ArnNotLike": {
+          "aws:PrincipalArn": "arn:aws:iam::*:role/AWSControlTowerExecution"
+        }
+      }
+    },
+    {
+      "Sid": "DenyControlTowerApiCalls",
+      "Effect": "Deny",
+      "Action": [
+        "controltower:DisableControl",
+        "controltower:UpdateLandingZone",
+        "controltower:DeleteLandingZone",
+        "controltower:ResetLandingZone"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "ArnNotLike": {
+          "aws:PrincipalArn": "arn:aws:iam::*:role/AWSControlTowerExecution"
+        }
+      }
+    }
+  ]
+}

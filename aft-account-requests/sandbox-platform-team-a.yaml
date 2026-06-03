@@ -1,0 +1,14 @@
+account_name: sandbox-platform-team-a
+account_email: aws-sandbox-platform-team-a@your-org.com
+ou: Sandbox
+environment: sandbox
+business_unit: platform
+application: team-a
+cost_centre: CC-1001
+owner_email: platform-eng@your-org.com
+owner_slack: '#platform-engineering'
+budget_monthly_usd: 100  # tight cap on developer sandboxes
+vpc_cidr_required: false  # developers create their own VPCs from sandbox IPAM pool
+tags:
+  Project: developer-experimentation
+  AutoExpire: '30-days'      # cleanup Lambda checks this tag

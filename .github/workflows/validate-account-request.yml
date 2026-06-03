@@ -1,0 +1,58 @@
+###############################################################################
+# validate-account-request.yml — gates account-request PRs
+#
+# Triggered when a PR touches aft-account-requests/. Validates every YAML
+# file in that directory against the schema in scripts/validate_account_request.py:
+#   - Required fields present
+#   - account_name <= 50 chars, matches kebab-case [env]-[bu]-[app]
+#   - account_email is a valid email
+#   - environment is one of [prod, nonprod, sandbox]
+#   - business_unit is in the approved list
+#   - OU path matches the environment (prod -> Workloads/Production, etc.)
+#   - cost_centre matches CC-NNNN pattern
+#   - budget_monthly_usd is positive integer
+#
+# Without this gate, malformed requests reach the AFT pipeline and fail at
+# apply time — much harder to diagnose. Fail fast at PR time.
+###############################################################################
+name: Validate Account Request
+on:
+  pull_request:
+    paths: ['aft-account-requests/**']
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  validate:
+    name: Validate request YAML
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install --quiet pyyaml
+
+      - name: Find changed account-request files
+        id: changed
+        run: |
+          # Diff against PR base
+          git fetch --depth=1 origin "${{ github.base_ref }}"
+          FILES=$(git diff --name-only origin/${{ github.base_ref }}...HEAD -- aft-account-requests/ | grep -E '\.ya?ml$' | grep -v '_template' || true)
+          {
+            echo "files<<EOF"
+            echo "$FILES"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Validate changed files
+        if: steps.changed.outputs.files != ''
+        run: |
+          FAIL=0
+          while IFS= read -r f; do
+            [[ -z "$f" ]] && continue
+            echo "── validating $f ──"
+            python3 scripts/validate_account_request.py "$f" || FAIL=1
+          done <<< "${{ steps.changed.outputs.files }}"
+          exit $FAIL

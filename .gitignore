@@ -1,0 +1,48 @@
+# Terraform
+**/.terraform/
+**/.terraform.lock.hcl
+**/terraform.tfstate
+**/terraform.tfstate.*
+**/*.tfplan
+**/*.tfplan.json
+**/terraform.tfvars
+!**/terraform.tfvars.example
+**/backend.tfvars
+!**/backend.tfvars.example
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python (scripts/)
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Local environment files
+.env
+.envrc
+
+# Secrets — defence in depth (real secrets should never be in this repo
+# even temporarily; CI uses OIDC and AWS Secrets Manager for AFT tokens)
+*.pem
+*.key
+*.p12
+credentials
+.aws/

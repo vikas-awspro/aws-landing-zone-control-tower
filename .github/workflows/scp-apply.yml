@@ -1,0 +1,75 @@
+###############################################################################
+# scp-apply.yml — merge to main trigger
+#
+# On merge to main when scps/ or terraform/03-scp-attachments changes:
+#   1. Re-run JSON validation (defence in depth — PR check should have caught it)
+#   2. terraform apply against management account
+#   3. verify_scps.py — confirms every file in scps/ corresponds to an
+#      attached policy in AWS
+#   4. Slack notification to #landing-zone-changes
+#
+# The `environment: production` line means GitHub Environments protection
+# rules apply — typically: required reviewer for manual approval before apply.
+###############################################################################
+name: SCP Apply
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scps/**'
+      - 'terraform/03-scp-attachments/**'
+      - '.github/workflows/scp-apply.yml'
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: scp-apply
+  cancel-in-progress: false # never cancel an apply mid-flight
+
+jobs:
+  apply:
+    name: terraform apply
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_OIDC_ROLE_ARN }}
+          aws-region: ap-south-1
+
+      - name: Validate SCP JSON
+        run: python3 scripts/validate_scps.py
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '~> 1.6'
+
+      - name: terraform init
+        working-directory: terraform/03-scp-attachments
+        run: |
+          terraform init \
+            -backend-config="bucket=${{ secrets.TF_STATE_BUCKET }}" \
+            -backend-config="key=landing-zone-control-tower/scp-attachments/terraform.tfstate"
+
+      - name: terraform apply
+        working-directory: terraform/03-scp-attachments
+        run: terraform apply -auto-approve
+
+      - name: Post-apply verification
+        run: python3 scripts/verify_scps.py
+
+      - name: Slack notification
+        if: always()
+        uses: slackapi/slack-github-action@v1
+        with:
+          payload: |
+            {
+              "text": "${{ job.status == 'success' && '✅' || '🔴' }} SCP Apply — ${{ job.status }}\nActor: ${{ github.actor }}\nCommit: ${{ github.sha }}\nRun: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}

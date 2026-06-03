@@ -1,4 +1,4 @@
-# AWS Landing Zone — Control Tower + AFT
+# AWS Landing Zone — Control Tower & AFT
 
 > Production landing zone for a 200+ workload cloud migration programme. AWS Control Tower as the governance plane, Account Factory for Terraform (AFT) as the vending mechanism, 11 Service Control Policies enforcing organisation-wide guardrails, centralised logging into a tamper-evident Log Archive, and a GitHub Actions CI/CD pipeline with OIDC — no long-lived AWS credentials anywhere.
 

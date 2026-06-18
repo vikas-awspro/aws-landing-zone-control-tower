@@ -10,8 +10,8 @@
 ###############################################################################
 name: Drift Detection
 on:
-  schedule:
-    - cron: '0 2 * * *' # daily at 02:00 UTC
+  #schedule:
+   # - cron: '0 2 * * *' # daily at 02:00 UTC
   workflow_dispatch: # manual trigger for ad-hoc checks
 
 permissions:
